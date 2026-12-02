@@ -16,6 +16,7 @@ export const ACTIONS = {
   "walkin.log": "Logged a walk-in",
   "pin.set": "Set or changed the PIN",
   "pin.failed": "Wrong PIN entered",
+  "demo.seed": "Added demo sample history",
   // older entries, from before the app had a single front-desk account
   "staff.create": "Added a staff account",
   "staff.reset_password": "Reset a staff password",
