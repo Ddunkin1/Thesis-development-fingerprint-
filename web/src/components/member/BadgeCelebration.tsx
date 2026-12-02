@@ -41,7 +41,7 @@ export function BadgeCelebration({ badges, username }: { badges: B[]; username: 
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`New badge: ${current.label}`}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/70 p-6 backdrop-blur-sm">
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/70 p-6">
       {CONFETTI.map((c, i) => (
         <span key={i} aria-hidden className="confetti absolute top-0 h-3 w-2 rounded-sm"
           style={{ left: c.left, background: c.color, animationDelay: c.delay, animationDuration: c.duration }} />

@@ -13,7 +13,7 @@ const TABS: { href: string; label: string; icon: LucideIcon }[] = [
 export function MemberNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-md">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = href === "/member" ? path === "/member" : path.startsWith(href);

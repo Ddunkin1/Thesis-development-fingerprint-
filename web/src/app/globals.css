@@ -186,6 +186,7 @@
 
 @layer base {
   * { @apply border-border; }
+  html { @apply bg-background; overscroll-behavior-y: none; }
   body {
     @apply bg-background text-foreground antialiased text-sm;
     font-family: var(--font-jakarta), system-ui, sans-serif;
