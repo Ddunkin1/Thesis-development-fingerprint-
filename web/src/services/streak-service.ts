@@ -17,8 +17,8 @@ export interface StreakView {
 }
 
 /** Builds the week tiles + numbers from the attendance history (the history is the source of truth). */
-export async function getStreakView(userId: number, today = todayManila(), q: Q = query): Promise<StreakView> {
-  const r = replay(await attendance.attendedDates(userId, q));
+export async function getStreakView(userId: number, today = todayManila(), q: Q = query, knownDates?: string[]): Promise<StreakView> {
+  const r = replay(knownDates ?? await attendance.attendedDates(userId, q)); // knownDates saves one database round trip
   const current = effectiveCurrent(r.final, today);
   const owned = await streaks.listBadges(userId, q);
   return {
@@ -60,7 +60,7 @@ export async function recordCheckIn(userId: number, today: string, q: Q): Promis
   const newBadges: BadgeDef[] = [];
   for (const k of keys) if (await streaks.awardBadge(userId, k, q)) newBadges.push(BADGES[k]);
 
-  return { ...(await getStreakView(userId, today, q)), newBadges };
+  return { ...(await getStreakView(userId, today, q, dates)), newBadges };
 }
 
 export interface LeaderRow { userId: number; name: string; bestStreak: number; currentStreak: number; visits: number }

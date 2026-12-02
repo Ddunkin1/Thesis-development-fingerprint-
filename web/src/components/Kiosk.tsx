@@ -14,12 +14,12 @@ import { ThemeToggle } from "./ThemeToggle";
 import { WeekTiles } from "./WeekTiles";
 
 type Outcome =
-  | { status: "no_match" | "not_found" }
+  | { status: "checking" | "no_match" | "not_found" }
   | { status: "session_expired" | "server_error" | "outdated_bridge" | "clock" }
   | { status: "expired"; name: string; expiryDate: string }
   | { status: "checked_in" | "checked_out" | "already"; name: string; time: string; daysLeft: number; expiringSoon: boolean; message?: string; streak: StreakView; newBadges: BadgeDef[] };
 
-const SHOW_MS = 6500;
+const SHOW_MS = 4000; // how long one result stays up; the next member's scan replaces it immediately
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -31,6 +31,7 @@ export function Kiosk() {
   const [result, setResult] = useState<Outcome | null>(null);
   const [now, setNow] = useState<Date | null>(null); // set after mount (a prerendered clock would be stale)
   const alive = useRef(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bridgeState = useBridgeStatus();
   const offline = !result && (bridgeState === "scanner_off" || bridgeState === "bridge_off" || bridgeState === "reconnecting" || bridgeState === "sync_error");
 
@@ -45,6 +46,11 @@ export function Kiosk() {
 
   useEffect(() => {
     alive.current = true;
+    const show = (o: Outcome) => {
+      setResult(o);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(() => setResult(null), SHOW_MS);
+    };
     (async () => {
       while (alive.current) {
         const r = await bridge.identify();            // waits up to 10 s for a finger
@@ -52,7 +58,9 @@ export function Kiosk() {
         if (!r.ok) { await sleep(2000); continue; }   // bridge off / scanner unplugged: the banner explains, keep retrying
         if (r.status === "timeout") continue;
         // an older fingerprint program does not sign its results: the server would refuse them
-        if (!r.proof) { setResult({ status: "outdated_bridge" }); await sleep(SHOW_MS); setResult(null); continue; }
+        if (!r.proof) { show({ status: "outdated_bridge" }); continue; }
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        setResult({ status: "checking" });            // instant feedback while the server records the scan
         const res = await fetch("/api/kiosk/scan", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ proof: r.proof }),
@@ -60,12 +68,11 @@ export function Kiosk() {
         // The front-desk sign-in lasts 30 days and renews while it is used. If it ran out, say so (do NOT show "not recognized" for a valid finger).
         if (res && (res.status === 401 || res.status === 403)) { setResult({ status: "session_expired" }); return; } // stop scanning until signed in again
         const body = res ? await res.json().catch(() => null) : null;
-        setResult(res?.ok && body ? body : { status: body?.reason === "expired" ? "clock" : "server_error" });
-        await sleep(SHOW_MS);
-        setResult(null);
+        // No waiting here: the scanner is listening again at once, so a queue of members is never blocked by the screen.
+        show(res?.ok && body ? body : { status: body?.reason === "expired" ? "clock" : "server_error" });
       }
     })();
-    return () => { alive.current = false; bridge.cancel(); };
+    return () => { alive.current = false; if (hideTimer.current) clearTimeout(hideTimer.current); bridge.cancel(); };
   }, []);
 
   const bg = !result ? (offline ? (bridgeState === "reconnecting" ? "bg-[#3b2a06]" : "bg-[#3b0a0a]") : "bg-background")
@@ -110,6 +117,13 @@ export function Kiosk() {
               <Fingerprint className="size-[1.3em] animate-pulse text-brand" /> Place your finger on the scanner
             </div>
             <div className="mt-16 flex justify-center opacity-70"><Brand size="sm" /></div>
+          </div>
+        )}
+
+        {result?.status === "checking" && (
+          <div className="text-center" role="status">
+            <Loader2 className="mx-auto size-[16vw] animate-spin md:size-[9vw]" />
+            <div className="font-display mt-4 text-[10vw] font-extrabold uppercase leading-[0.9] md:text-[6vw]">Checking...</div>
           </div>
         )}
 
