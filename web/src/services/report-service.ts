@@ -23,14 +23,19 @@ export const parseGroup = (g: string | null): Group => (g === "week" || g === "m
 export interface Table { headers: string[]; rows: (string | number)[][] }
 
 const time = (d: Date) => new Intl.DateTimeFormat("en-PH", { timeZone: MANILA_TZ, hour: "numeric", minute: "2-digit" }).format(d);
-const minutes = (a: Date, b: Date | null) => (b ? Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000)) : "");
+/** "45 min", "2 h", "2 h 15 min": easier to read than a bare minute count like 135. */
+const duration = (a: Date, b: Date | null) => {
+  if (!b) return "";
+  const m = Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+};
 const peso = (n: number) => Math.round(n * 100) / 100;
 
 export async function attendanceHistory(from: string, to: string, search: string): Promise<Table> {
   const rows = await r.attendanceHistory(from, to, search);
   return {
-    headers: ["Date", "Member", "Username", "Check-in", "Check-out", "Recorded by", "Minutes"],
-    rows: rows.map((a) => [a.day, a.full_name, a.username, time(a.check_in), a.check_out ? time(a.check_out) : "", a.method === "manual" ? `Manual: ${a.manual_reason ?? ""}` : "Fingerprint", minutes(a.check_in, a.check_out)]),
+    headers: ["Date", "Member", "Username", "Check-in", "Check-out", "Recorded by", "Duration"],
+    rows: rows.map((a) => [a.day, a.full_name, a.username, time(a.check_in), a.check_out ? time(a.check_out) : "", a.method === "manual" ? `Manual: ${a.manual_reason ?? ""}` : "Fingerprint", duration(a.check_in, a.check_out)]),
   };
 }
 
