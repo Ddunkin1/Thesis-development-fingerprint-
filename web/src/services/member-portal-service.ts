@@ -80,7 +80,8 @@ export async function getPortal(userId: number) {
     attendance.attendedDates(userId),
   ]);
   let bestThisMonth = 0;
-  for (const [d, info] of replay(allDates).days) if (d >= monthStart && d <= today) bestThisMonth = Math.max(bestThisMonth, info.streak);
+  // the longest run of days INSIDE this month (a streak that began last month is counted from the 1st), so it agrees with this month's visits
+  for (const [, info] of replay(allDates.filter((d) => d >= monthStart && d <= today)).days) bestThisMonth = Math.max(bestThisMonth, info.streak);
   const monthName = (iso: string) => new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", month: "long" }).format(new Date(iso + "T00:00:00Z"));
   const hourText = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"}`;
 
