@@ -15,7 +15,8 @@
     "encrypt:templates":"tsx --env-file-if-exists=.env.local scripts/encrypt-templates.ts",
     "migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
     "seed:admin": "tsx --env-file-if-exists=.env.local scripts/seed-admin.ts",
-    "reset:admin": "tsx --env-file-if-exists=.env.local scripts/seed-admin.ts --reset"
+    "reset:admin": "tsx --env-file-if-exists=.env.local scripts/seed-admin.ts --reset",
+    "seed:demo": "tsx --env-file-if-exists=.env.local scripts/seed-demo.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

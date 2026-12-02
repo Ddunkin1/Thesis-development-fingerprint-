@@ -22,7 +22,7 @@ Layering, keep it: **route -> service -> data**. No SQL outside `data/`, no busi
 `ScannerService.cs` (ZKFinger SDK), `SyncService.cs`, `Api.cs`, `ScanProof.cs` (keep in step with `web/src/lib/scan-proof.ts`), `StatusForm.cs`, `BridgeConfig.cs`, `AppLog.cs`, `Program.cs`. Native DLLs are loaded from System32 on purpose (copies next to the exe fail with -2).
 
 ## Commands (run in `web/`)
-`npm run dev | build | lint | migrate | seed:admin | reset:admin | backup | restore | key:templates | encrypt:templates | testdb -- <cmd> | test:security` (test:security only through testdb, against a server on port 3100). Bridge: `cd bridge; dotnet run -c Release`.
+`npm run dev | build | lint | migrate | seed:admin | reset:admin | seed:demo (dry run; `-- --apply`, `-- --undo <file>`; demo sample history for the defense) | backup | restore | key:templates | encrypt:templates | testdb -- <cmd> | test:security` (test:security only through testdb, against a server on port 3100). Bridge: `cd bridge; dotnet run -c Release`.
 Verify web changes with `npm run lint` and `npm run build`.
 
 ## Rules / gotchas
