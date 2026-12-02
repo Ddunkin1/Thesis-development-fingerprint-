@@ -23,7 +23,8 @@ export interface MemberView {
   streak: number;
   paid: number; // net money paid (payments minus refunds)
   joinedOn: string; // "Nov 25, 2026"
-  consent: boolean; // false once consent has been withdrawn
+  consent: boolean; // false once consent has been withdrawn (or was never given)
+  consentWithdrawn: boolean; // true only when the member gave consent and later took it back
 }
 
 export class MemberError extends Error {}
@@ -43,6 +44,7 @@ export async function listMembers(search: string): Promise<MemberView[]> {
     streak: r.streak,
     paid: Number(r.paid),
     consent: r.consent_given,
+    consentWithdrawn: !r.consent_given && r.consent_withdrawn_at !== null,
     joinedOn: new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(r.created_at)),
   }));
 }

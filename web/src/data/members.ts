@@ -13,6 +13,7 @@ export interface MemberRow {
   paid: string;
   consent_given: boolean;
   consent_at: Date | null;
+  consent_withdrawn_at: Date | null;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => "\\" + c);
@@ -20,7 +21,7 @@ const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => "\\" + c);
 export async function listMembers(search: string, q: Q = query): Promise<MemberRow[]> {
   const pattern = "%" + escapeLike(search.trim()) + "%";
   return q<MemberRow>(
-    `SELECT u.id, u.full_name, u.username, u.created_at, u.consent_given, u.consent_at,
+    `SELECT u.id, u.full_name, u.username, u.created_at, u.consent_given, u.consent_at, u.consent_withdrawn_at,
             m.start_date, m.expiry_date,
             (SELECT count(*) FROM fingerprints f WHERE f.user_id = u.id) AS fingers,
             COALESCE(s.current_streak, 0) AS streak,

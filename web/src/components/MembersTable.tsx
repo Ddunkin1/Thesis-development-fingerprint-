@@ -31,7 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 interface Member {
   id: number; fullName: string; username: string; expiryDate: string | null; daysLeft: number | null;
-  status: "active" | "expiring" | "expired" | "none"; fingers: number; streak: number; paid: number; joinedOn: string; consent: boolean;
+  status: "active" | "expiring" | "expired" | "none"; fingers: number; streak: number; paid: number; joinedOn: string; consent: boolean; consentWithdrawn: boolean;
 }
 type Dialogs =
   | { kind: "renew" | "edit" | "reenroll" | "reset" | "delete" | "streak" | "manual" | "withdraw"; m: Member }
@@ -209,7 +209,7 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
                 <TableCell className="hidden md:table-cell">
                   {r.fingers > 0
                     ? <span className="inline-flex rounded-md bg-ok-soft px-2.5 py-1 text-[0.8125rem] font-semibold text-ok">{r.fingers} enrolled</span>
-                    : <span className="inline-flex rounded-md bg-bad-soft px-2.5 py-1 text-[0.8125rem] font-semibold text-bad">{r.consent ? "None enrolled" : "Consent withdrawn"}</span>}
+                    : <span className="inline-flex rounded-md bg-bad-soft px-2.5 py-1 text-[0.8125rem] font-semibold text-bad">{r.consent ? "None enrolled" : r.consentWithdrawn ? "Consent withdrawn" : "No consent yet"}</span>}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center justify-end gap-1.5">
