@@ -128,7 +128,7 @@ export async function getPortal(userId: number) {
 
 /** This month's board: top 10 with masked names, plus the member's own rank even if they are lower down. */
 export async function getBoard(userId: number) {
-  const [{ month, rows }, user] = await Promise.all([leaderboard(undefined, 500), users.findById(userId)]);
+  const [{ month, rolling, rows }, user] = await Promise.all([leaderboard(undefined, 500), users.findById(userId)]);
   const idx = rows.findIndex((r) => r.userId === userId);
   const row = (r: (typeof rows)[number], rank: number) => ({
     rank, name: maskName(r.name), best: r.bestStreak, current: r.currentStreak, visits: r.visits, isMe: r.userId === userId,
@@ -136,6 +136,7 @@ export async function getBoard(userId: number) {
   const above = idx > 0 ? rows[idx - 1] : null;
   return {
     month,
+    rolling,
     hidden: !!user?.leaderboard_opt_out,                 // the member chose to stay off the board
     top: rows.slice(0, 10).map((r, i) => row(r, i + 1)),
     me: idx >= 0 ? {

@@ -14,7 +14,7 @@ function RowItem({ r }: { r: Row }) {
       <span className={`numeral w-9 text-center text-4xl ${r.rank === 1 ? "text-brand" : "text-muted-foreground"}`}>{r.rank}</span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{r.name}{r.isMe && <span className="ml-2 rounded bg-primary px-1.5 py-0.5 align-middle text-[0.75rem] font-bold uppercase tracking-wider text-primary-foreground">You</span>}</div>
-        <div className="text-xs text-muted-foreground">{r.visits} visit{r.visits === 1 ? "" : "s"} this month</div>
+        <div className="text-xs text-muted-foreground">{r.visits} visit{r.visits === 1 ? "" : "s"} in the last 30 days</div>
       </div>
       <div className="numeral flex items-center gap-1 text-3xl text-brand"><Flame className="size-5" />{r.best}</div>
     </li>
@@ -23,14 +23,14 @@ function RowItem({ r }: { r: Row }) {
 
 export default function BoardPage() {
   const { data: b, error } = useApi<Board>("/api/member/leaderboard");
-  const monthLabel = b ? new Date(`${b.month}-01T00:00:00`).toLocaleDateString("en-PH", { month: "long", year: "numeric" }) : "";
+  const monthLabel = b?.rolling ? "Last 30 days" : b ? new Date(`${b.month}-01T00:00:00`).toLocaleDateString("en-PH", { month: "long", year: "numeric" }) : "";
 
   return (
     <main className="space-y-5">
       <header>
         <div className="eyebrow">{monthLabel || "This month"}</div>
         <h1 className="font-display text-5xl font-bold uppercase leading-none">Leaderboard</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Ranked by best streak this month.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Ranked by best streak in the last 30 days.</p>
       </header>
 
       {!b ? (

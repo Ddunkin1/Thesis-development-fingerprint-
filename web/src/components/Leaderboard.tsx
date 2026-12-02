@@ -10,7 +10,7 @@ interface Row { userId: number; name: string; bestStreak: number; currentStreak:
 
 export function Leaderboard() {
   const [month, setMonth] = useState(""); // "" = current month
-  type LB = { month: string; rows: Row[] };
+  type LB = { month: string; rolling?: boolean; rows: Row[] };
   const [data, setData] = useState<LB | null>(() => peek<LB>("admin:leaderboard:"));
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function Leaderboard() {
       </div>
 
       {!data && <ListSkeleton />}
-      {data?.rows.length === 0 && <p className="rounded-lg border bg-card p-4 text-muted-foreground text-center text-muted-foreground">No check-ins this month.</p>}
+      {data?.rows.length === 0 && <p className="rounded-lg border bg-card p-4 text-muted-foreground text-center text-muted-foreground">No check-ins in this period.</p>}
       <ol className="divide-y rounded-lg border bg-card">
         {data?.rows.map((r, i) => (
           <li key={r.userId} className="flex items-center gap-4 px-4 py-3">
@@ -38,7 +38,7 @@ export function Leaderboard() {
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-xs text-muted-foreground">Ranked by best streak in the month. Members can opt out of the leaderboard; opted-out members are never listed.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Ranked by best streak in the last 30 days (pick a month to see that month instead). Members can opt out of the leaderboard; opted-out members are never listed.</p>
     </div>
   );
 }

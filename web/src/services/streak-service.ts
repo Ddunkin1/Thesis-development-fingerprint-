@@ -66,12 +66,15 @@ export async function recordCheckIn(userId: number, today: string, q: Q): Promis
 export interface LeaderRow { userId: number; name: string; bestStreak: number; currentStreak: number; visits: number }
 
 /** Top streaks of a month (default: this month). Members who opted out are not listed. */
-export async function leaderboard(month?: string, limit = 20): Promise<{ month: string; rows: LeaderRow[] }> {
+export async function leaderboard(month?: string, limit = 20): Promise<{ month: string; rolling: boolean; rows: LeaderRow[] }> {
   const today = todayManila();
-  const ym = month && /^\d{4}-\d{2}$/.test(month) ? month : today.slice(0, 7);
+  const picked = !!month && /^\d{4}-\d{2}$/.test(month);
+  const ym = picked ? month! : today.slice(0, 7);
   const [y, m] = ym.split("-").map(Number);
-  const from = `${ym}-01`;
-  const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // last day of the month
+  // No month picked = the last 30 days, so a streak that began last month still shows the visits that built it.
+  // (A calendar month would cut it: a 7-day streak that began on Nov 26 would show only the 2 visits in December.)
+  const from = picked ? `${ym}-01` : addDays(today, -29);
+  const to = picked ? new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) : today; // last day of the month
 
   const rows = await attendance.datesForLeaderboard(from, to);
   const byUser = new Map<string, { name: string; dates: string[] }>();
@@ -88,5 +91,5 @@ export async function leaderboard(month?: string, limit = 20): Promise<{ month: 
     out.push({ userId: Number(id), name: e.name, bestStreak: best, currentStreak: effectiveCurrent(rp.final, today), visits });
   }
   out.sort((a, b) => b.bestStreak - a.bestStreak || b.visits - a.visits || a.name.localeCompare(b.name));
-  return { month: ym, rows: out.slice(0, limit) };
+  return { month: ym, rolling: !picked, rows: out.slice(0, limit) };
 }
