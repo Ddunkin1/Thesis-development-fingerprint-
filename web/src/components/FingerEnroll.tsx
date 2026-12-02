@@ -49,10 +49,17 @@ export function FingerEnroll({
 
   async function start() {
     setError(""); setCount(0); setMessage("Place your finger on the scanner."); setBusy(true);
+    // Ask the bridge how many scans it has so far. (The answer is recognised by its `count`, not by an `ok` flag,
+    // which the bridge's progress answer did not carry: that is why the 1-2-3 pills used to stay still.)
+    let asking = false;
     timer.current = setInterval(async () => {
-      const p = await bridge.progress();
-      if (p.ok) { setCount(p.count); if (p.message) setMessage(p.message); }
-    }, 400);
+      if (asking) return;          // never queue up requests if the bridge answers slowly
+      asking = true;
+      try {
+        const p = await bridge.progress();
+        if ("count" in p) { setCount(p.count); if (p.message) setMessage(p.message); }
+      } finally { asking = false; }
+    }, 250);
     const r = await bridge.enroll(userId);
     if (timer.current) clearInterval(timer.current);
     setBusy(false);

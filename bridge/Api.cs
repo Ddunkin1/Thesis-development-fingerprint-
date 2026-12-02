@@ -50,6 +50,7 @@ public static class Api
         // GET /enroll/progress - polled by the Register page to show 1/3, 2/3, 3/3.
         app.MapGet("/enroll/progress", () => Results.Json(new
         {
+            ok = true,
             active = scanner.EnrollActive,
             count = scanner.EnrollCount,
             total = 3,
