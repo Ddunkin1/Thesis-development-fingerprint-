@@ -44,7 +44,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthFrame eyebrow="Front desk and member access" title="Sign in" subtitle="Enter the username and password the gym gave you.">
+    <AuthFrame eyebrow="Staff and member access" title="Sign in" subtitle="Enter the username and password the gym gave you.">
       <form onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="username" className="eyebrow !text-foreground">Username</Label>

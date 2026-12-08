@@ -8,7 +8,6 @@ import { MILESTONES, type BadgeDef } from "@/lib/badges";
 import type { StreakView } from "@/services/streak-service";
 import { BadgeIcon } from "./BadgeIcon";
 import { BridgeBanner } from "./BridgeBanner";
-import { lockFigures } from "@/lib/pin-client";
 import { Brand } from "./Brand";
 import { ThemeToggle } from "./ThemeToggle";
 import { WeekTiles } from "./WeekTiles";
@@ -40,9 +39,6 @@ export function Kiosk() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => { clearTimeout(first); clearInterval(t); };
   }, []);
-
-  // Members stand at this screen: hide income and reports again as soon as it opens.
-  useEffect(() => { lockFigures(); }, []);
 
   useEffect(() => {
     alive.current = true;
@@ -89,7 +85,7 @@ export function Kiosk() {
   return (
     <main className={`relative flex min-h-screen flex-col ${bg} ${result || offline ? "text-white" : ""} p-6 transition-colors duration-300 md:p-10`}>
       <div className={`flex items-center justify-between ${result || offline ? "text-white/60 [&_a:hover]:text-white [&_button:hover]:text-white" : "text-muted-foreground [&_a:hover]:text-foreground [&_button:hover]:text-foreground"}`}>
-        <Link href="/admin" className="flex items-center gap-2 rounded-md p-2 text-sm"><ArrowLeft className="size-4" /> Admin</Link>
+        <Link href="/admin" className="flex items-center gap-2 rounded-md p-2 text-sm"><ArrowLeft className="size-4" /> Back</Link>
         <div className="flex items-center gap-2">
           {!result && !offline && <ThemeToggle compact />}
           <button aria-label="Toggle fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}

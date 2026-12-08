@@ -1,17 +1,14 @@
 // /api/admin/pin
-//   GET               -> is a PIN set, and until when are private figures unlocked?
+//   GET               -> is a PIN set?
 //   PUT {password,pin} -> set, change or recover the PIN (needs the admin password)
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { requireRole, json } from "@/lib/guard";
-import { UNLOCK_COOKIE, unlockEndsAt } from "@/lib/session";
 import { hasPin, setPin } from "@/services/pin-service";
 
 export async function GET(req: Request) {
   const auth = await requireRole(req, "admin");
   if (auth.error) return auth.error;
-  const until = await unlockEndsAt((await cookies()).get(UNLOCK_COOKIE)?.value, auth.session.uid);
-  return json({ isSet: await hasPin(auth.session.uid), unlockedUntil: until });
+  return json({ isSet: await hasPin(auth.session.uid) });
 }
 
 export async function PUT(req: Request) {

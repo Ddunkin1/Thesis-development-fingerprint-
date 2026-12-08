@@ -1,5 +1,5 @@
 "use client";
-import { BarChart3, CalendarClock, Hash, History, KeyRound, LayoutDashboard, Menu, Trophy, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, Hash, Tag, UserCog, History, KeyRound, LayoutDashboard, Menu, Trophy, UserPlus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Brand } from "./Brand";
@@ -11,20 +11,22 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useApi } from "@/lib/use-api";
 
-// Add an entry here when a new admin page is built.
-const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+// Add an entry here when a new admin page is built. Pages marked adminOnly must also be listed in lib/roles ADMIN_PAGES.
+const LINKS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/register", label: "Register member", icon: UserPlus },
   { href: "/admin/members", label: "Members", icon: Users },
   { href: "/admin/attendance", label: "Attendance", icon: CalendarClock },
-  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
   { href: "/admin/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/admin/activity", label: "Activity log", icon: History },
-  { href: "/admin/pin", label: "PIN", icon: Hash },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, adminOnly: true },
+  { href: "/admin/pricing", label: "Pricing", icon: Tag, adminOnly: true },
+  { href: "/admin/staff", label: "Staff", icon: UserCog, adminOnly: true },
+  { href: "/admin/activity", label: "Activity log", icon: History, adminOnly: true },
+  { href: "/admin/pin", label: "PIN", icon: Hash, adminOnly: true },
 ];
 
 /** Sidebar content (shared by the desktop sidebar and the phone slide-in menu). */
-function SidebarBody({ name, onNavigate }: { name: string; onNavigate?: () => void }) {
+function SidebarBody({ name, role, onNavigate }: { name: string; role?: string; onNavigate?: () => void }) {
   const path = usePathname();
   return (
     <>
@@ -41,7 +43,7 @@ function SidebarBody({ name, onNavigate }: { name: string; onNavigate?: () => vo
       </Link>
 
       <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
-        {LINKS.map(({ href, label, icon: Icon }) => {
+        {LINKS.filter((l) => !l.adminOnly || role === "admin").map(({ href, label, icon: Icon }) => {
           const active = href === "/admin" ? path === "/admin" : path.startsWith(href);
           return (
             <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
@@ -59,7 +61,7 @@ function SidebarBody({ name, onNavigate }: { name: string; onNavigate?: () => vo
         <div className="flex items-center gap-1 px-1 pt-1">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{name || " "}</div>
-            <div className="text-[0.75rem] text-muted-foreground">Front desk</div>
+            <div className="text-[0.75rem] text-muted-foreground">{role === "admin" ? "Admin" : role === "staff" ? "Front desk" : " "}</div>
           </div>
           <Link href="/change-password" onClick={onNavigate} aria-label="Change password" title="Change password"
             className="rounded-md p-2 text-muted-foreground hover:bg-card hover:text-foreground"><KeyRound className="size-4" /></Link>
@@ -70,7 +72,7 @@ function SidebarBody({ name, onNavigate }: { name: string; onNavigate?: () => vo
   );
 }
 
-/** Admin frame: fixed 240px sidebar + top bar on desktop, slide-in menu on phones. */
+/** Admin and staff frame: fixed 240px sidebar + top bar on desktop, slide-in menu on phones. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { data: me } = useApi<{ name: string; role: string }>("/api/auth/me");
   const name = me?.name ?? "";
@@ -78,7 +80,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-5 border-r bg-sidebar p-4 md:flex">
-        <SidebarBody name={name} />
+        <SidebarBody name={name} role={me?.role} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -89,7 +91,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <SheetTrigger render={<Button variant="outline" size="icon" aria-label="Open menu" />}><Menu /></SheetTrigger>
             <SheetContent side="left" className="flex w-72 flex-col gap-5 bg-sidebar p-4">
               <SheetTitle className="sr-only">Menu</SheetTitle>
-              <SidebarBody name={name} />
+              <SidebarBody name={name} role={me?.role} />
             </SheetContent>
           </Sheet>
         </header>

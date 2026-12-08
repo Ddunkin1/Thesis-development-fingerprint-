@@ -42,11 +42,11 @@ Put them in `web/.env.local` (never commit it; `.env*` is git-ignored). `web/.en
 |---|---|
 | `DATABASE_URL` | Neon **pooled** URL, used by the app |
 | `DATABASE_URL_UNPOOLED` | Neon **direct** URL, used by migrations and seed scripts |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | credentials created by `npm run seed:admin` |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | the admin created by `npm run seed:admin` (temporary password, changed at first sign-in) |
 | `BRIDGE_API_KEY` | secret shared with the bridge (long random string) |
 | `SESSION_SECRET` | signs the login cookie (32+ random bytes, hex) |
 | `TEMPLATE_ENCRYPTION_KEY` | 32 random bytes (base64) that encrypt stored fingerprint templates. Create with `npm run key:templates`. **Keep a private copy: if it is lost, everyone must be enrolled again.** Use the same value on the server that serves the same database. |
-| `MEMBERSHIP_PRICE` | fixed monthly fee in pesos, default `800` (registration and renewal always charge this; the server enforces it) |
+| `MEMBERSHIP_PRICE` | starting monthly fee in pesos, default `800`; used until the admin sets one on the *Pricing* page |
 | `APP_TIMEZONE` | defaults to `Asia/Manila` |
 | `NEXT_PUBLIC_BRIDGE_URL` | where the *browser* finds the bridge, default `http://localhost:5055` |
 | `PORT` | read automatically by `next start` (Railway sets it) |
@@ -69,8 +69,8 @@ npm run seed:admin         # creates the admin from ADMIN_USERNAME / ADMIN_PASSW
 npm run dev                # http://localhost:3000   (or: npm run build && npm start)
 ```
 
-* `npm run reset:admin` resets the admin password to the current `ADMIN_PASSWORD`.
-* Sign in at http://localhost:3000/login. The role decides what opens: admin → `/admin`, member → `/member`.
+* `npm run reset:admin` sets the admin password to the current `ADMIN_PASSWORD` (and renames the only admin if `ADMIN_USERNAME` changed).
+* Sign in at http://localhost:3000/login. The role decides what opens: admin and staff → `/admin` (different menus), member → `/member`.
 
 ### 2. Fingerprint Bridge (gym PC)
 
@@ -97,26 +97,27 @@ CORS only allows the origins in `AllowedOrigins`; other origins get 403.
 
 ## Accounts and the PIN
 
-There are two kinds of account: **one front-desk admin** and **members** (who see only their own records).
+Three kinds of account: **admin** (owner), **staff** (front desk) and **members** (who see only their own records).
 
-| Needs no PIN | Needs the 4-digit PIN |
+| Staff and admin | Admin only |
 |---|---|
-| check-in, opening and leaving the kiosk (one tap) | delete a member |
-| register members and walk-ins, search, rename | renew a membership |
-| manual check-in (tap or type a reason) | change or remove a fingerprint |
-| attendance and leaderboard screens | reset a member's password |
-| | see income, reports, activity log; CSV exports |
+| check-in and the kiosk | delete a member, refunds (**PIN**) |
+| register members and walk-ins, renew, rename | remove a member's fingerprints (**PIN**) |
+| enroll a fingerprint, reset a member's password | change the monthly fee (**PIN**) |
+| manual check-in, attendance, leaderboard | month income, reports, activity log, CSV exports |
+| today's income (to close the cash box) | add, disable and reset staff accounts |
 
-* **Create / change / recover the PIN:** menu → *PIN*. It always needs the admin password. Only a bcrypt hash is stored.
-* Actions ask for the PIN **every time**. Viewing (income, reports, log, exports) stays open for **5 minutes**; *Hide now*, *Hide income*,
-  signing out or opening the kiosk closes it at once.
-* 5 wrong PINs pause PIN entry for 15 minutes (counted in memory, so a server restart resets it). Check-in keeps working.
-* The front-desk sign-in lasts **30 days** and renews while used. Members' sign-in lasts 8 hours. Changing the password does not sign
-  out other devices; to do that, change `SESSION_SECRET` (signs everyone out).
-* **The kiosk is not locked.** This relies on an attended front desk: at an unattended computer the screens without a PIN are open.
-* **Forgot the admin password too:** run `npm run reset:admin` (needs the technical person). Keep a written copy locked away.
+* The server enforces these rules on every request; hiding a button is not the protection.
+* **Staff accounts:** admin menu → *Staff*. A temporary password is shown once and must be changed at first sign-in. Disabling
+  or resetting an account signs it out at once. Accounts are disabled, not deleted, so the records keep their names.
+* **Monthly fee:** admin menu → *Pricing*. A new fee applies to later payments only; every change is kept with who and when.
+* **PIN** (admin menu → *PIN*): creating, changing or recovering it needs the admin password. Only a bcrypt hash is stored.
+  5 wrong PINs pause PIN entry for 15 minutes (counted in memory, so a server restart resets it).
+* **Sign-in length:** staff 30 days, renewed while used; admin and members 8 hours.
+* Use the **staff** account on the front-desk PC. The kiosk is not locked, so an admin left signed in there exposes admin screens.
+* **Forgot the admin password:** set `ADMIN_PASSWORD`, then run `npm run reset:admin` (needs the technical person).
 * **Consent:** time and wording version are recorded. *Remove fingerprints* deletes the templates; enrolling again asks for new consent.
-* **Activity log:** important actions, PIN changes and wrong PINs. With one shared account it cannot show which person acted.
+* **Activity log:** important actions with the account that did them. People who share one staff account cannot be told apart.
 
 ## Backups and the test database
 
@@ -139,9 +140,9 @@ While testing with the scanner on the test database, the bridge downloads templa
 
 ### Using it
 
-1. **Register** (admin) → monthly member (full name, consent, 3-scan enrollment, optional backup finger; the fee is a fixed ₱800) or walk-in (amount entered).
+1. **Register** (staff or admin) → monthly member (full name, consent, 3-scan enrollment, optional backup finger; the fee is set on the *Pricing* page) or walk-in (amount entered).
    Username = lastname + `2026` (`cruz2026`, then `cruz2026a`…), default password = lastname + `Chaq`; the member must change it at first login.
-2. **Kiosk** (`/kiosk`) → fullscreen check-in screen; tap *Admin* to go back. Leave it open on the front-desk PC next to the bridge.
+2. **Kiosk** (`/kiosk`) → fullscreen check-in screen; tap *Back* to return. Leave it open on the front-desk PC next to the bridge.
 3. **Members / Attendance / Reports / Leaderboard / Dashboard** in the admin menu.
 4. **Member app** (`/member`, built phone-first): members sign in with their own account (default password changed on first login) and see
    - **Home:** a big streak number whose card gets hotter with the streak, this week's tiles, a **monthly goal ring** (12 visits a month,
@@ -177,7 +178,7 @@ the scanner, and busy hours. The three member counts link to the members list al
 | Layer | Folder | Job |
 |---|---|---|
 | UI | `web/src/app`, `web/src/components` | pages and components |
-| API routes | `web/src/app/api` | HTTP in/out, `requireRole("admin")` on every admin route |
+| API routes | `web/src/app/api` | HTTP in/out, `requireRole(...)` on every route (`DESK` = admin + staff, or admin only) |
 | Services | `web/src/services` | business rules (registration, membership, check-in, streaks, reports) |
 | Pure rules | `web/src/lib` (`streak-rules`, `badges`, `accounts`, `time`) | no DB, no React; reused by Phase 2 |
 | Data access | `web/src/data` | all SQL |
@@ -242,7 +243,7 @@ watchdog normally brings it back within seconds, otherwise open ChaqBridge from 
 - [ ] Kiosk: registered finger → welcome + streak + week tiles; unknown finger → "Fingerprint not recognized, try again"; stop the bridge → red banner.
 - [ ] Kiosk: second scan right away → "already checked in"; scan 2+ minutes later → checked out; scan after that → "already checked out".
 - [ ] Expired member (set the expiry in the past) → "Membership expired, please renew" and **no** attendance row.
-- [ ] Renewal: active member +30 days on top of the expiry; expired member → today + 30 days; each renewal adds the fixed ₱800 to income.
+- [ ] Renewal: active member +30 days on top of the expiry; expired member → today + 30 days; each renewal adds the current monthly fee to income.
 - [ ] Delete a member with "returned their money" ticked: a negative refund entry lowers income; without it the sales stay.
 - [ ] Members page: search, status badges (green/yellow/red), edit name, re-enroll, reset password (back to default + forced change), delete.
 - [ ] Streaks: consecutive days raise the tile color (light → purple → deep purple + fire → glowing); one missed day in a week keeps the streak (❄), a second breaks it.
@@ -251,9 +252,11 @@ watchdog normally brings it back within seconds, otherwise open ChaqBridge from 
 - [ ] Attendance history filters by date and name; CSV opens in Excel. Each report tab loads and exports CSV.
 - [ ] Member app on a phone: first login forces a new password; Home shows the streak, week tiles and next badge; Board shows masked names and the member's own rank; Me shows badges and visits; the leaderboard switch hides/shows the member; a member cannot open `/admin` or `/api/admin/*`.
 - [ ] Theme: the Light / Dark / System switch changes every page (login, admin, kiosk, dialogs, toasts), survives a reload, and "System" follows the PC setting.
-- [ ] PIN: renew, delete, reset password and fingerprint changes ask for it; a wrong PIN changes nothing; recover it with the password.
-- [ ] Income, reports, activity log and exports are hidden until the PIN, and hide again after opening the kiosk.
-- [ ] Kiosk: one tap on *Admin* returns to the dashboard.
+- [ ] PIN (admin): delete, remove fingerprints and fee changes ask for it; a wrong PIN changes nothing; recover it with the password.
+- [ ] Staff see no Reports, Pricing, Staff, Activity log, PIN, Delete or Export; typing those addresses returns them to the dashboard.
+- [ ] Staff: add one, sign in, change the password; disable it and the open screen is signed out.
+- [ ] Pricing: change the fee; the next registration and renewal charge it; old payments stay.
+- [ ] Kiosk: one tap on *Back* returns to the dashboard.
 - [ ] Manual check-in: needs a reason; shows as *Manual* in Attendance; refused for an expired member.
 - [ ] Remove fingerprints: the finger is no longer recognised after the bridge syncs; enrolling again asks for consent.
 - [ ] Scanner program is the new version (the kiosk says "Update the fingerprint program" if not). PC clock is set automatically.

@@ -3,13 +3,11 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "chaq_session";
-export const UNLOCK_COOKIE = "chaq_unlock";
-export const SESSION_MAX_AGE = 60 * 60 * 8;             // members: 8 hours
-export const ADMIN_MAX_AGE = 60 * 60 * 24 * 30;         // front desk: 30 days, renewed while it is being used
+export const SESSION_MAX_AGE = 60 * 60 * 8;             // admin and members: 8 hours
+export const STAFF_MAX_AGE = 60 * 60 * 24 * 30;         // front desk: 30 days, renewed while it is being used
 export const RENEW_AFTER_SECONDS = 60 * 60 * 24;        // renew the front-desk cookie once it is a day old
-export const UNLOCK_MAX_AGE = 60 * 5;                   // after the PIN, income and reports stay visible for 5 minutes
 
-export type Role = "admin" | "member";
+export type Role = "admin" | "staff" | "member";
 
 export interface Session {
   uid: number;
@@ -25,7 +23,7 @@ function key() {
   return new TextEncoder().encode(s);
 }
 
-export const maxAgeOf = (role: Role) => (role === "admin" ? ADMIN_MAX_AGE : SESSION_MAX_AGE);
+export const maxAgeOf = (role: Role) => (role === "staff" ? STAFF_MAX_AGE : SESSION_MAX_AGE);
 
 export async function signSession(s: Session): Promise<string> {
   return new SignJWT({ role: s.role, name: s.name, mc: s.mustChange })
@@ -40,8 +38,8 @@ export async function verifySession(token: string | undefined): Promise<Session 
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    // anything that is not a normal sign-in (for example a PIN unlock token) is not a session
-    if (payload.kind !== undefined || (payload.role !== "admin" && payload.role !== "member")) return null;
+    // anything that is not a normal sign-in is not a session
+    if (payload.kind !== undefined || (payload.role !== "admin" && payload.role !== "staff" && payload.role !== "member")) return null;
     return {
       uid: Number(payload.sub),
       role: payload.role,
@@ -51,27 +49,6 @@ export async function verifySession(token: string | undefined): Promise<Session 
     };
   } catch {
     return null; // expired or tampered
-  }
-}
-
-/** Proof that the PIN was typed a moment ago, for LOOKING at income, reports, the activity log and exports. */
-export async function signUnlock(uid: number): Promise<string> {
-  return new SignJWT({ kind: "unlock" })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(String(uid))
-    .setIssuedAt()
-    .setExpirationTime(`${UNLOCK_MAX_AGE}s`)
-    .sign(key());
-}
-
-/** Seconds since 1970 when the unlock ends, or null if it is missing, expired or belongs to someone else. */
-export async function unlockEndsAt(token: string | undefined, uid: number): Promise<number | null> {
-  if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return payload.kind === "unlock" && Number(payload.sub) === uid ? (payload.exp ?? null) : null;
-  } catch {
-    return null;
   }
 }
 

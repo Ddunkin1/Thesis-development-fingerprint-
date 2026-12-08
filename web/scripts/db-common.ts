@@ -5,7 +5,7 @@ types.setTypeParser(1082, (v) => v); // keep DATE values as 'YYYY-MM-DD' (no tim
 
 /** Tables in an order that is safe to insert into (parents first). */
 export const TABLES = [
-  "users", "walkin_sessions", "fingerprints", "memberships", "attendance",
+  "users", "price_history", "walkin_sessions", "fingerprints", "memberships", "attendance",
   "payments", "streaks", "badges", "scan_log", "audit_log",
 ];
 

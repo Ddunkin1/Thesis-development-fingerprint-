@@ -1,13 +1,13 @@
 // POST /api/kiosk/scan {proof} -> the check-in screen forwards the bridge's SIGNED result; the server applies the
 // rules (membership status, duplicate check-in, check-out) and writes attendance / scan_log.
 import { z } from "zod";
-import { requireRole, json } from "@/lib/guard";
+import { DESK, requireRole, json } from "@/lib/guard";
 import { env } from "@/lib/env";
 import { verifyScanProof } from "@/lib/scan-proof";
 import { handleScan } from "@/services/checkin-service";
 
 export async function POST(req: Request) {
-  const auth = await requireRole(req, "admin");
+  const auth = await requireRole(req, DESK);
   if (auth.error) return auth.error;
   const parsed = z.object({ proof: z.string().min(40).max(600) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: "Invalid scan." }, 400);

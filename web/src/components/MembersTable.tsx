@@ -11,6 +11,7 @@ import { PIN_HEADER } from "@/lib/pin-client";
 import { ExportButton } from "./ExportButton";
 import { PinField } from "./PinField";
 import { useMembershipPrice } from "@/lib/use-membership-price";
+import { useApi } from "@/lib/use-api";
 import { BadgeIcon } from "./BadgeIcon";
 import { BridgeBanner } from "./BridgeBanner";
 import { ConsistencyGrid } from "./ConsistencyGrid";
@@ -71,9 +72,10 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [streakView, setStreakView] = useState<StreakView | null>(null);
-  const [pin, setPin] = useState(""); // asked for important actions; the server checks it
+  const [pin, setPin] = useState(""); // asked for deleting and removing fingerprints; the server checks it
   const [consentAgain, setConsentAgain] = useState(false);
-  const price = useMembershipPrice();
+  const price = useMembershipPrice(dialog?.kind === "renew"); // read again when a renewal is opened
+  const isAdmin = useApi<{ name: string; role: string }>("/api/auth/me").data?.role === "admin";
   const [refundOn, setRefundOn] = useState(false); // delete dialog: member backed out and got their money back
 
   const load = useCallback(async () => {
@@ -222,9 +224,13 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
                         <DropdownMenuItem onClick={() => open({ kind: "edit", m: r }, r.fullName)}><Pencil /> Edit name</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => open({ kind: "reenroll", m: r })}><Fingerprint /> Re-enroll fingerprint</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => open({ kind: "reset", m: r })}><KeyRound /> Reset password</DropdownMenuItem>
-                        {r.fingers > 0 && <DropdownMenuItem onClick={() => open({ kind: "withdraw", m: r })}><ShieldOff /> Remove fingerprints</DropdownMenuItem>}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onClick={() => open({ kind: "delete", m: r }, String(r.paid))}><Trash2 /> Delete</DropdownMenuItem>
+                        {isAdmin && (
+                          <>
+                            {r.fingers > 0 && <DropdownMenuItem onClick={() => open({ kind: "withdraw", m: r })}><ShieldOff /> Remove fingerprints</DropdownMenuItem>}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => open({ kind: "delete", m: r }, String(r.paid))}><Trash2 /> Delete</DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -248,10 +254,9 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
                 <div className="text-sm text-muted-foreground">Membership fee, 30 days</div>
                 <div className="numeral text-4xl"><span className="mr-1.5 align-top font-sans text-lg font-medium text-muted-foreground">₱</span>{price ?? "…"}</div>
               </div>
-              <PinField value={pin} onChange={setPin} autoFocus />
               {error && <p className="text-sm text-bad">{error}</p>}
               <DialogFooter>
-                <Button disabled={busy || price === null || pin.length !== 4} onClick={() => act(`/api/admin/members/${m.id}/renew`, "POST", undefined,
+                <Button disabled={busy || price === null} onClick={() => act(`/api/admin/members/${m.id}/renew`, "POST", { fee: price },
                   (d) => { setDialog(null); toast.success(`Renewed - new expiry ${d.expiryDate}`); })}>
                   {busy ? "Saving..." : price !== null ? `Collect ₱${price} and renew` : "Renew membership"}
                 </Button>
@@ -278,10 +283,9 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
                 </div>
               )}
               <FingerEnroll label="Primary finger" template={template} onTemplate={setTemplate} userId={m.id} disabled={!m.consent && !consentAgain} />
-              <PinField value={pin} onChange={setPin} />
               {error && <p className="text-sm text-bad">{error}</p>}
               <DialogFooter>
-                <Button disabled={busy || !template || (!m.consent && !consentAgain) || pin.length !== 4} onClick={() => act(`/api/admin/members/${m.id}/fingerprint`, "PUT", { fingerIndex: 0, template, consent: consentAgain },
+                <Button disabled={busy || !template || (!m.consent && !consentAgain)} onClick={() => act(`/api/admin/members/${m.id}/fingerprint`, "PUT", { fingerIndex: 0, template, consent: consentAgain },
                   () => { setDialog(null); toast.success("Fingerprint updated - the scanner uses it right away"); }, true)}>Save fingerprint</Button>
               </DialogFooter>
             </>
@@ -331,10 +335,9 @@ function MembersInner({ initialQ, initialFilter }: { initialQ: string; initialFi
           {dialog?.kind === "reset" && m && (
             <>
               <DialogHeader><DialogTitle>Reset password</DialogTitle><DialogDescription>Reset <b>{m.fullName}</b> to the default password? They will have to choose a new one at next login.</DialogDescription></DialogHeader>
-              <PinField value={pin} onChange={setPin} autoFocus />
               {error && <p className="text-sm text-bad">{error}</p>}
               <DialogFooter>
-                <Button disabled={busy || pin.length !== 4} onClick={() => act(`/api/admin/members/${m.id}/reset-password`, "POST", undefined,
+                <Button disabled={busy} onClick={() => act(`/api/admin/members/${m.id}/reset-password`, "POST", undefined,
                   (d) => setDialog({ kind: "info", title: "Password reset", text: `Username: ${d.username}\nDefault password: ${d.password}` }))}>Reset to default</Button>
               </DialogFooter>
             </>

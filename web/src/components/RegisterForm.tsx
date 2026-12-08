@@ -52,7 +52,7 @@ export function RegisterForm() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [walkinId, setWalkinId] = useState<number | null>(null); // set when converting a walk-in
   const [validUntil, setValidUntil] = useState("");
-  const price = useMembershipPrice(); // monthly fee is fixed by the server
+  const price = useMembershipPrice(); // the monthly fee is set by the admin; the server charges it
   const scanner = useBridgeStatus();
   const [walkins, setWalkins] = useState<{ id: number; fullName: string; converted: boolean }[]>([]);
 
@@ -93,7 +93,7 @@ export function RegisterForm() {
   async function save() {
     setSaving(true); setError("");
     const body = mode === "monthly"
-      ? { fullName, consent, ...(walkinId ? { walkinId } : {}), fingers: [{ fingerIndex: 0, template: primary }, ...(backup ? [{ fingerIndex: 1, template: backup }] : [])] }
+      ? { fullName, consent, fee: price, ...(walkinId ? { walkinId } : {}), fingers: [{ fingerIndex: 0, template: primary }, ...(backup ? [{ fingerIndex: 1, template: backup }] : [])] }
       : { fullName, amount: amountNum };
     const res = await fetch(mode === "monthly" ? "/api/admin/members" : "/api/admin/walkins", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),

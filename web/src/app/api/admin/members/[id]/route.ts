@@ -3,14 +3,14 @@
 //   DELETE {refund?}   -> delete the member and all their data; refund > 0 records the money returned.  NEEDS THE PIN
 import { requirePin } from "@/lib/pin-guard";
 import { z } from "zod";
-import { requireRole, json } from "@/lib/guard";
+import { DESK, requireRole, json } from "@/lib/guard";
 import { record } from "@/services/audit-service";
 import { MemberError, removeMember, renameMember } from "@/services/member-service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const auth = await requireRole(req, "admin");
+  const auth = await requireRole(req, DESK);
   if (auth.error) return auth.error;
   const id = Number((await params).id);
   const parsed = z.object({ fullName: z.string().trim().min(2).max(100) }).safeParse(await req.json().catch(() => null));

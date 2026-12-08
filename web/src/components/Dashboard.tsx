@@ -6,20 +6,20 @@ import { Bar, BarChart, Cell, XAxis } from "recharts";
 import { BridgeBanner } from "./BridgeBanner";
 import { PageHeader } from "./PageHeader";
 import { initials } from "./admin/TopBar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { DashboardSkeleton } from "./skeletons";
-import { PinDialog } from "./PinDialog";
-import { lockFigures } from "@/lib/pin-client";
 import { peek, put } from "@/lib/client-cache";
 import { useBridgeInfo, useBridgeStatus } from "@/lib/use-bridge-status";
 
 interface FeedItem { name: string; username: string; isToday: boolean; day: string; checkIn: string; checkOut: string | null; minutes: number | null; sinceMin: number | null }
 interface Data {
   today: string;
+  isAdmin: boolean;
+  monthlyFee: number;
   members: { active: number; expiring: number; expired: number };
   checkinsToday: number; stillInGym: number; walkinsToday: number;
-  incomeToday: number | null; incomeMonth: number | null; incomeYesterday: number | null; // null until the PIN is typed
+  incomeToday: number; incomeMonth: number | null; incomeYesterday: number | null; // month and yesterday: admin only
   peakHourToday: string | null;
   feed: FeedItem[];
   peakHours: { hour: number; count: number }[];
@@ -67,11 +67,12 @@ export function Dashboard() {
   const [d, setD] = useState<Data | null>(() => peek<Data>("admin:dashboard"));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [askPin, setAskPin] = useState(false);
   const [needsPin, setNeedsPin] = useState(false); // true until a PIN has been created
+  const isAdmin = d?.isAdmin === true;
   useEffect(() => {
+    if (!isAdmin) return;
     fetch("/api/admin/pin").then((r) => (r.ok ? r.json() : null)).then((p) => setNeedsPin(p ? !p.isSet : false)).catch(() => {});
-  }, []);
+  }, [isAdmin]);
   const scanner = useBridgeStatus();
   const info = useBridgeInfo();
 
@@ -79,6 +80,7 @@ export function Dashboard() {
     setBusy(true);
     const res = await fetch("/api/admin/dashboard").catch(() => null);
     setBusy(false);
+    if (res?.status === 401) { window.location.replace("/login"); return; } // disabled or signed out elsewhere
     if (res?.ok) { setD(put("admin:dashboard", (await res.json()) as Data)); setError(""); } else setError("Could not load the dashboard. Retrying...");
   }, []);
 
@@ -99,10 +101,20 @@ export function Dashboard() {
   }, []);
 
   const header = (
-    <PageHeader title="Today" description={dateText || " "}>
+    <PageHeader title={isAdmin ? "Overview" : "Today"} description={dateText || " "}>
       <button onClick={load} disabled={busy} aria-label="Refresh" title="Refresh now" className={buttonVariants({ variant: "outline", size: "icon", className: "bg-card" })}><RefreshCw className={busy ? "animate-spin" : ""} /></button>
-      <Link href="/admin/register?mode=walkin" className={buttonVariants({ variant: "outline", className: "bg-card" })}>Walk-in</Link>
-      <Link href="/admin/register" className={buttonVariants()}>Register member</Link>
+      {isAdmin ? (
+        <>
+          <Link href="/admin/pricing" className={buttonVariants({ variant: "outline", className: "bg-card" })}>Monthly fee</Link>
+          <Link href="/admin/reports" className={buttonVariants()}>Reports</Link>
+        </>
+      ) : d && (
+        <>
+          <Link href="/admin/members" className={buttonVariants({ variant: "outline", className: "bg-card" })}>Renew</Link>
+          <Link href="/admin/register?mode=walkin" className={buttonVariants({ variant: "outline", className: "bg-card" })}>Walk-in</Link>
+          <Link href="/admin/register" className={buttonVariants()}>Register member</Link>
+        </>
+      )}
     </PageHeader>
   );
 
@@ -117,8 +129,7 @@ export function Dashboard() {
 
   const chartData = d.peakHours.map((h) => ({ label: hourLabel(h.hour), count: h.count }));
   const peak = d.peakHours.reduce((a, b) => (b.count > a.count ? b : a));
-  const money = d.incomeToday !== null && d.incomeMonth !== null && d.incomeYesterday !== null;
-  const delta = money ? d.incomeToday! - d.incomeYesterday! : 0;
+  const delta = d.incomeToday - (d.incomeYesterday ?? d.incomeToday);
   const today = d.feed.filter((f) => f.isToday);
   const earlier = d.feed.filter((f) => !f.isToday).slice(0, 5);
 
@@ -126,55 +137,54 @@ export function Dashboard() {
     <div className="min-w-0">
       {header}
       <div className="space-y-6">
-        <BridgeBanner />
+        {!isAdmin && <BridgeBanner />}
         {needsPin && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-warn-soft px-5 py-3">
-            <span className="text-sm font-medium">Create your 4-digit PIN. You need it to renew or delete members and to see income.</span>
+            <span className="text-sm font-medium">Create your 4-digit PIN. You need it to delete members and to change the monthly fee.</span>
             <Link href="/admin/pin" className={buttonVariants({ size: "sm" })}>Create PIN</Link>
           </div>
         )}
         {error && <p className="text-sm text-warn">{error}</p>}
 
-        <PinDialog open={askPin} onOpenChange={setAskPin} onUnlocked={load} what="Income stays visible for 5 minutes." />
-
-        {/* ONE focus: who has come in today. Everything else is a compact strip underneath. */}
-        <section aria-label="Today" className="flex flex-wrap items-end gap-x-10 gap-y-3 rounded-lg border bg-card px-7 py-6">
+        {/* ONE focus. Admin: money this month. Front desk: who has come in today. Everything else is a compact strip. */}
+        <section aria-label={isAdmin ? "Income" : "Today"} className="flex flex-wrap items-end gap-x-10 gap-y-3 rounded-lg border bg-card px-7 py-6">
           <div>
-            <div className="eyebrow">Checked in today</div>
-            <div className="numeral mt-3 text-[7rem] leading-[0.8] text-brand">{d.checkinsToday}</div>
+            <div className="eyebrow">{isAdmin ? "Income this month" : "Checked in today"}</div>
+            <div className={`numeral mt-3 leading-[0.8] text-brand ${isAdmin ? "text-[5rem]" : "text-[7rem]"}`}>{isAdmin ? peso(d.incomeMonth ?? 0) : d.checkinsToday}</div>
           </div>
-          <p className="max-w-md pb-0.5 text-base text-muted-foreground">
-            {d.checkinsToday === 0
-              ? "Nobody has scanned in yet today."
-              : <><b className="text-foreground">{d.stillInGym}</b> still in the gym{d.peakHourToday ? <>, busiest around <b className="text-foreground">{d.peakHourToday}</b></> : ""}.</>}
-          </p>
+          {isAdmin ? (
+            <p className="max-w-md pb-0.5 text-base text-muted-foreground">
+              <b className="text-foreground">{peso(d.incomeToday)}</b> today
+              {delta !== 0 && <>, <span className={delta > 0 ? "text-ok" : "text-bad"}>{delta > 0 ? "+" : "-"}{peso(Math.abs(delta))} vs yesterday</span></>}.
+            </p>
+          ) : (
+            <p className="max-w-md pb-0.5 text-base text-muted-foreground">
+              {d.checkinsToday === 0
+                ? "Nobody has scanned in yet today."
+                : <><b className="text-foreground">{d.stillInGym}</b> still in the gym{d.peakHourToday ? <>, busiest around <b className="text-foreground">{d.peakHourToday}</b></> : ""}.</>}
+            </p>
+          )}
         </section>
 
-        <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={async () => { if (money) { await lockFigures(); await load(); } else setAskPin(true); }}>
-            {money ? "Hide income" : "Show income"}
-          </Button>
-        </div>
-
-        <section aria-label="Summary" className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border ${money ? "md:grid-cols-3 xl:grid-cols-6" : "md:grid-cols-4"}`}>
+        <section aria-label="Summary" className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border ${isAdmin ? "md:grid-cols-3 xl:grid-cols-6" : "md:grid-cols-3 xl:grid-cols-5"}`}>
           {([
-            ["Walk-ins today", String(d.walkinsToday), "", null],
-            ["Income today", money ? peso(d.incomeToday!) : "", delta === 0 ? "" : `${delta > 0 ? "+" : "-"}${peso(Math.abs(delta))} vs yesterday`, null],
-            ["Income this month", money ? peso(d.incomeMonth!) : "", "", null],
-            ["Active members", String(d.members.active), "", "active"],
-            ["Expiring in 3 days", String(d.members.expiring), "", "expiring"],
-            ["Expired", String(d.members.expired), "", "expired"],
-          ] as const).filter(([label]) => money || !label.startsWith("Income")).map(([label, value, note, status]) => {
-            const tone = status === "expiring" && d.members.expiring ? "text-warn" : status === "expired" && d.members.expired ? "text-bad" : "";
+            ...(isAdmin
+              ? [["Checked in today", String(d.checkinsToday), "/admin/attendance"], ["Monthly fee", peso(d.monthlyFee), "/admin/pricing"]]
+              : [["Income today", peso(d.incomeToday), null]]),
+            ["Walk-ins today", String(d.walkinsToday), null],
+            ["Active members", String(d.members.active), "/admin/members?status=active"],
+            ["Expiring in 3 days", String(d.members.expiring), "/admin/members?status=expiring"],
+            ["Expired", String(d.members.expired), "/admin/members?status=expired"],
+          ] as [string, string, string | null][]).map(([label, value, href]) => {
+            const tone = label.startsWith("Expiring") && d.members.expiring ? "text-warn" : label === "Expired" && d.members.expired ? "text-bad" : "";
             const inner = (
               <>
                 <div className="text-[0.8125rem] text-muted-foreground">{label}</div>
                 <div className={`numeral mt-1 text-4xl ${tone}`}>{value}</div>
-                {note && <div className={`mt-1 text-[0.8125rem] ${delta > 0 ? "text-ok" : "text-bad"}`}>{note}</div>}
               </>
             );
-            return status
-              ? <Link key={label} href={`/admin/members?status=${status}`} className="bg-card px-5 py-4 transition-colors hover:bg-accent">{inner}</Link>
+            return href
+              ? <Link key={label} href={href} className="bg-card px-5 py-4 transition-colors hover:bg-accent">{inner}</Link>
               : <div key={label} className="bg-card px-5 py-4">{inner}</div>;
           })}
         </section>
@@ -209,7 +219,7 @@ export function Dashboard() {
               <Link href="/admin/members" className="mt-4 inline-block text-sm font-semibold text-brand hover:underline">All members</Link>
             </Block>
 
-            <Block title="Scanner">
+            {!isAdmin && <Block title="Scanner">
               <div className="flex items-center gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold">
@@ -220,7 +230,7 @@ export function Dashboard() {
                   </div>
                 </div>
               </div>
-            </Block>
+            </Block>}
           </div>
         </div>
 

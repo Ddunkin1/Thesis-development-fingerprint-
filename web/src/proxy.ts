@@ -2,7 +2,7 @@
 // API routes do their own role checks (requireRole) - this is only the page-level gate.
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { homeOf } from "@/lib/roles";
+import { ADMIN_PAGES, homeOf } from "@/lib/roles";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -13,7 +13,8 @@ export async function proxy(req: NextRequest) {
   if (!s) return go("/login");
   if (s.mustChange && pathname !== "/change-password") return go("/change-password");
   if (pathname === "/") return go(homeOf(s.role));
-  if ((pathname.startsWith("/admin") || pathname === "/kiosk") && s.role !== "admin") return go("/member");
+  if ((pathname.startsWith("/admin") || pathname === "/kiosk") && s.role === "member") return go("/member");
+  if (ADMIN_PAGES.some((p) => pathname.startsWith(p)) && s.role !== "admin") return go("/admin");
   if (pathname.startsWith("/member") && s.role !== "member") return go("/admin");
   return NextResponse.next();
 }

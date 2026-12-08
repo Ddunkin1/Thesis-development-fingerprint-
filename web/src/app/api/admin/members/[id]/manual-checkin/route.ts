@@ -1,13 +1,13 @@
 // POST /api/admin/members/:id/manual-checkin {reason} -> front-desk fallback when a finger cannot be read.
 import { z } from "zod";
-import { requireRole, json } from "@/lib/guard";
+import { DESK, requireRole, json } from "@/lib/guard";
 import { record } from "@/services/audit-service";
 import { ManualCheckInError, manualCheckIn } from "@/services/checkin-service";
 
 const Body = z.object({ reason: z.string().trim().min(5, "Write a short reason (at least 5 characters).").max(200) });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireRole(req, "admin");
+  const auth = await requireRole(req, DESK);
   if (auth.error) return auth.error;
   const id = Number((await params).id);
   const parsed = Body.safeParse(await req.json().catch(() => null));

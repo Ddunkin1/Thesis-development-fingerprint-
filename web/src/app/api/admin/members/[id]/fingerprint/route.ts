@@ -1,9 +1,9 @@
 // /api/admin/members/:id/fingerprint
 //   PUT    {fingerIndex, template(base64), consent?} -> (re-)enroll one finger (consent needed again after withdrawal)
-//   DELETE                                           -> consent withdrawn: remove every stored fingerprint
+//   DELETE                                           -> consent withdrawn: remove every stored fingerprint (admin + PIN)
 import { requirePin } from "@/lib/pin-guard";
 import { z } from "zod";
-import { requireRole, json } from "@/lib/guard";
+import { DESK, requireRole, json } from "@/lib/guard";
 import { record } from "@/services/audit-service";
 import { MemberError, saveFingerprint, withdrawFingerprints } from "@/services/member-service";
 
@@ -11,10 +11,8 @@ type Ctx = { params: Promise<{ id: string }> };
 const Body = z.object({ fingerIndex: z.number().int().min(0).max(1), template: z.string().min(100).max(8000), consent: z.boolean().optional() });
 
 export async function PUT(req: Request, { params }: Ctx) {
-  const auth = await requireRole(req, "admin");
+  const auth = await requireRole(req, DESK);
   if (auth.error) return auth.error;
-  const refused = await requirePin(req, auth.session);
-  if (refused) return refused;
   const id = Number((await params).id);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!Number.isInteger(id) || !parsed.success) return json({ error: "Invalid fingerprint data." }, 400);

@@ -11,7 +11,7 @@ const dummyHash = () => (dummy ??= bcrypt.hashSync(crypto.randomUUID(), 12));
 export async function authenticate(username: string, password: string): Promise<Session | null> {
   const user = await users.findByUsername(username);
   const ok = await bcrypt.compare(password, user?.password_hash ?? dummyHash());
-  if (!user || !ok) return null;
+  if (!user || !ok || user.disabled_at) return null;
   return { uid: user.id, role: user.role, name: user.full_name, mustChange: user.must_change_password };
 }
 

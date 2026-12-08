@@ -1,14 +1,15 @@
-// Numbers for the admin dashboard ("Today").
+// Numbers for the dashboard (the admin overview and the staff "Today" screen).
 import { MANILA_TZ, addDays, todayManila } from "@/lib/time";
 import * as r from "@/data/reports";
+import { currentPrice } from "./pricing-service";
 import { statusOf, type MembershipStatus } from "./membership-rules";
 
 const timeOf = (d: Date) => new Intl.DateTimeFormat("en-PH", { timeZone: MANILA_TZ, hour: "numeric", minute: "2-digit" }).format(d);
 const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: MANILA_TZ }).format(d); // 'YYYY-MM-DD'
 const dayLabel = (d: Date) => new Intl.DateTimeFormat("en-PH", { timeZone: MANILA_TZ, month: "short", day: "numeric" }).format(d);
 
-/** `withMoney` is false until the PIN is typed: income figures are then not even sent to the browser. */
-export async function getDashboard(withMoney: boolean) {
+/** Staff get today's income only (to close the cash box); month and yesterday are not even sent to their browser. */
+export async function getDashboard(isAdmin: boolean) {
   const today = todayManila();
   const monthStart = today.slice(0, 8) + "01";
   const yesterday = addDays(today, -1);
@@ -32,13 +33,15 @@ export async function getDashboard(withMoney: boolean) {
   const byHour = new Map(hours.map((h) => [h.h, Number(h.n)]));
   return {
     today,
+    isAdmin,
+    monthlyFee: await currentPrice(),
     members: counts,
     checkinsToday,
     stillInGym: stillIn,                       // checked in today and not checked out yet
     walkinsToday,
-    incomeToday: withMoney ? incomeToday : null,
-    incomeMonth: withMoney ? incomeMonth : null,
-    incomeYesterday: withMoney ? incomeYesterday : null,
+    incomeToday,
+    incomeMonth: isAdmin ? incomeMonth : null,
+    incomeYesterday: isAdmin ? incomeYesterday : null,
     peakHourToday: todayPeak ? hourText(todayPeak.h) : null,
     // the live feed: newest visits first, today's flagged so the screen can group them
     feed: recent.map((a) => ({

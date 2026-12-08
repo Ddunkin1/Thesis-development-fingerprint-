@@ -11,7 +11,7 @@ import * as payments from "@/data/payments";
 import * as walkins from "@/data/walkins";
 import * as streaks from "@/data/streaks";
 import { markWalkinConverted } from "@/data/members";
-import { MEMBERSHIP_PRICE } from "@/lib/pricing";
+import { currentPrice, staleFeeProblem } from "./pricing-service";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { newTerm } from "./membership-rules";
 
@@ -34,6 +34,7 @@ export async function registerMonthlyMember(input: {
   consent: boolean;
   fingers: EnrolledFinger[];
   walkinId?: number; // set when converting a walk-in into a monthly member
+  shownFee?: number; // the fee on the screen that collected the cash
 }) {
   if (!input.consent) throw new RegistrationError("Data privacy consent is required before enrollment.");
   if (!lastName(input.fullName)) throw new RegistrationError("Please enter the member's full name.");
@@ -47,12 +48,15 @@ export async function registerMonthlyMember(input: {
   for (let attempt = 1; ; attempt++) {
     try {
       return await withTx(async (q) => {
+        const fee = await currentPrice(q);
+        const stale = staleFeeProblem(input.shownFee, fee);
+        if (stale) throw new RegistrationError(stale);
         const taken = await users.usernamesStartingWith(baseUsername(input.fullName), q);
         const username = pickUsername(baseUsername(input.fullName), taken);
         const userId = await users.insertMember({ fullName: input.fullName, username, passwordHash, consentVersion: CONSENT_VERSION }, q);
         for (const f of input.fingers) await fingerprints.upsertTemplate(userId, f.fingerIndex, f.template, q);
         await memberships.insertMembership(userId, term.start, term.expiry, q);
-        await payments.insertPayment({ userId, type: "monthly", amount: MEMBERSHIP_PRICE }, q);
+        await payments.insertPayment({ userId, type: "monthly", amount: fee }, q);
         await streaks.ensureStreakRow(userId, q);
         if (input.walkinId) await markWalkinConverted(input.walkinId, userId, q);
         return { userId, username, password, startDate: term.start, expiryDate: term.expiry };

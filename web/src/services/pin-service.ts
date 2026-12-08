@@ -1,5 +1,5 @@
-// The front-desk PIN. It protects IMPORTANT actions (delete, renew, fingerprint changes, password resets) and
-// private figures (income, reports, activity log, exports) on a screen that stays signed in.
+// The admin PIN. It confirms the actions that cannot easily be undone: deleting a member (and any refund),
+// removing fingerprints and changing the monthly fee.
 // A 4-digit PIN is short, so wrong tries are limited: 5 per 15 minutes.
 import bcrypt from "bcryptjs";
 import * as users from "@/data/users";
@@ -23,7 +23,7 @@ export async function checkPin(session: Session, pin: string | null | undefined)
   const hash = (await users.findById(session.uid))?.admin_pin_hash;
   if (!hash) return no("pin_not_set", "Set your PIN first (menu: PIN).");
   if (!pin) return no("pin_required", "Enter your PIN.");
-  if (!allow(`pin:${session.uid}`, 5, WINDOW)) return no("pin_paused", "Too many wrong PINs. Wait 15 minutes. Check-in keeps working.", 429);
+  if (!allow(`pin:${session.uid}`, 5, WINDOW)) return no("pin_paused", "Too many wrong PINs. Wait 15 minutes.", 429);
   if (!(await bcrypt.compare(pin, hash))) {
     await record(session, "pin.failed");
     return no("pin_wrong", "Wrong PIN.");

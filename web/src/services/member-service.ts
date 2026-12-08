@@ -8,7 +8,7 @@ import * as users from "@/data/users";
 import * as fingerprints from "@/data/fingerprints";
 import * as payments from "@/data/payments";
 import { CONSENT_VERSION } from "@/lib/consent";
-import { MEMBERSHIP_PRICE } from "@/lib/pricing";
+import { currentPrice, staleFeeProblem } from "./pricing-service";
 import { daysLeft, renewedExpiry, statusOf, type MembershipStatus } from "./membership-rules";
 
 export interface MemberView {
@@ -29,7 +29,8 @@ export interface MemberView {
 
 export class MemberError extends Error {}
 
-export async function listMembers(search: string): Promise<MemberView[]> {
+/** `withMoney` is false for staff: what each member has paid is then not sent to the browser. */
+export async function listMembers(search: string, withMoney: boolean): Promise<MemberView[]> {
   const today = todayManila();
   const rows = await members.listMembers(search);
   return rows.map((r) => ({
@@ -42,7 +43,7 @@ export async function listMembers(search: string): Promise<MemberView[]> {
     status: r.expiry_date ? statusOf(r.expiry_date, today) : "none",
     fingers: Number(r.fingers),
     streak: r.streak,
-    paid: Number(r.paid),
+    paid: withMoney ? Number(r.paid) : 0,
     consent: r.consent_given,
     consentWithdrawn: !r.consent_given && r.consent_withdrawn_at !== null,
     joinedOn: new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(new Date(r.created_at)),
@@ -51,18 +52,21 @@ export async function listMembers(search: string): Promise<MemberView[]> {
 
 /**
  * Renewal rule: if the membership has NOT expired yet, expiry += 30 days;
- * if it HAS expired, the new expiry is today + 30 days. Each renewal is recorded in payments at the fixed membership price.
+ * if it HAS expired, the new expiry is today + 30 days. Each renewal is recorded in payments at the current membership fee.
  */
-export async function renewMember(userId: number) {
+export async function renewMember(userId: number, shownFee?: number) {
   const today = todayManila();
   return withTx(async (q) => {
     const m = await members.latestMembershipForUpdate(userId, q);
     if (!m) throw new MemberError("This member has no membership to renew.");
     const expiry = renewedExpiry(m.expiry_date, today);
     const expired = daysLeft(m.expiry_date, today) < 0;
+    const fee = await currentPrice(q);
+    const stale = staleFeeProblem(shownFee, fee);
+    if (stale) throw new MemberError(stale);
     await members.updateMembership(m.id, expired ? today : m.start_date, expiry, q);
-    await payments.insertPayment({ userId, type: "monthly", amount: MEMBERSHIP_PRICE }, q);
-    return { expiryDate: expiry };
+    await payments.insertPayment({ userId, type: "monthly", amount: fee }, q);
+    return { expiryDate: expiry, amount: fee };
   });
 }
 
